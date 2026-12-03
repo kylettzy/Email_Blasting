@@ -1,0 +1,60 @@
+{
+  "name": "visible-marketing",
+  "version": "1.0.0",
+  "description": "Visible Marketing desktop and web application",
+  "main": "desktop/main.cjs",
+  "author": "Visible Technologies Intl Corp",
+  "private": true,
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "setup": "node scripts/manage.cjs setup",
+    "dev": "node scripts/manage.cjs dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "vercel-build": "npm run setup && npm run build",
+    "start": "node scripts/start.cjs",
+    "desktop": "electron .",
+    "desktop:build": "npm run build && electron-builder --win nsis && node scripts/publish-desktop.cjs",
+    "check": "npm run build && npm --prefix frontend run lint && node --test backend/test/ai.cjs backend/test/mail.cjs backend/test/contacts.cjs backend/test/sms.cjs",
+    "backup": "node scripts/backup.cjs"
+  },
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "ph.vtic.visiblemarketing",
+    "productName": "Visible Marketing",
+    "asar": true,
+    "asarUnpack": [
+      "backend/node_modules/sqlite3/**",
+      "backend/node_modules/node-addon-api/**"
+    ],
+    "files": [
+      "desktop/**",
+      "backend/dist/**",
+      "backend/node_modules/**",
+      "frontend/dist/**",
+      "backend/.env.example",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "Visible-Marketing-Setup-${version}.${ext}",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Visible Marketing"
+    }
+  }
+}

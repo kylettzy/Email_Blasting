@@ -1,0 +1,6 @@
+{
+  "subject": "Welcome {{firstName}}!",
+  "content": "Hello {{firstName}} {{lastName}},\n\nWelcome to {{company}}! We're excited to have you on board.\n\nYour role: {{job_title}}\n\nBest regards,\nThe {{company}} Team",
+  "fromName": "Welcome Team",
+  "fromEmail": "welcome@example.com"
+}

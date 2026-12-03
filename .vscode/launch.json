@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Dev Mode (Backend + Frontend)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Start Production Server (npm start)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/start.cjs",
+      "console": "integratedTerminal"
+    }
+  ]
+}
