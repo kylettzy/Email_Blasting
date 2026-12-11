@@ -3,6 +3,7 @@ import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn } from 'typeor
 @Entity('deliveries')
 export class Delivery {
   @PrimaryGeneratedColumn() id: number;
+  @Column({ nullable: true }) userId: number;
   @Column({ unique: true }) requestKey: string;
   @Column() recipient: string;
   @Column() subject: string;

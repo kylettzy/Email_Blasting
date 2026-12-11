@@ -6,6 +6,9 @@ export class SmsDelivery {
   id: number;
 
   @Column({ nullable: true })
+  userId: number;
+
+  @Column({ nullable: true })
   batchId: string;
 
   @Column()

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, UseGuards, BadRequestException } from '@nestjs/common';
+import { Controller, Delete, Get, Post, Body, Param, ParseIntPipe, UseGuards, BadRequestException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { SmsService } from './sms.service';
 import { TemplateService } from '../emails/utils/template.service';
@@ -85,6 +85,11 @@ export class SmsController {
   @Get('history')
   history() {
     return this.smsService.history();
+  }
+
+  @Delete('history/:id')
+  deleteHistory(@Param('id', ParseIntPipe) id: number) {
+    return this.smsService.deleteHistory(id);
   }
 
   @Post('blast')

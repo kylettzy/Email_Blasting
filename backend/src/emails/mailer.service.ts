@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -68,6 +68,22 @@ export class MailerService {
 
   history() { return this.deliveries.find({ order: { id: 'DESC' }, take: 100 }); }
 
+  async deleteHistory(id: number) {
+    const result = await this.deliveries.delete(id);
+    if (!result.affected) throw new NotFoundException('Delivery record not found.');
+    return { deleted: true, id };
+  }
+
+  async resend(id: number, senderEmail: string) {
+    const existing = await this.deliveries.findOne({ where: { id } });
+    if (!existing) throw new NotFoundException('Delivery record not found.');
+    if (existing.status !== 'failed' && existing.status !== 'unknown') {
+      throw new BadRequestException('Only failed or unknown deliveries can be resent.');
+    }
+    const requestKey = `resend:${id}:${Date.now()}`;
+    return this.send(requestKey, existing.recipient, existing.subject, existing.subject, existing.kind || 'blast', senderEmail);
+  }
+
   async send(requestKey: string, recipient: string, subject: string, content: string, kind: string, senderEmail?: string) {
     const usingGmail = kind === 'blast' && isGmail(senderEmail);
     if (usingGmail) await this.gmail.assertReady(senderEmail); else this.assertReady(senderEmail);
@@ -88,11 +104,30 @@ export class MailerService {
         delivery.transactionId = result.id;
         delivery.detail = result.accepted ? 'Accepted by Gmail; inbox delivery is not confirmed.' : 'Gmail rejected the message. Check sending limits, permissions, or reconnect Gmail.';
       } else {
+      const attachments: Array<{ Filename: string; Content: string }> = [];
+      const cleanedContent = content.replace(
+        /<a\b[^>]*href=["']data:application\/pdf;base64,([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
+        (match, base64Data: string, innerHtml: string) => {
+          const downloadMatch = match.match(/download=["']([^"']+)["']/i);
+          const textName = innerHtml.replace(/<[^>]+>/g, '').replace(/^📄\s*/, '').replace(/\s*\(\d+\s*KB\)$/i, '').trim();
+          const filename = (downloadMatch?.[1] || textName || 'attachment.pdf').replace(/[^\w.\- ]+/g, '_');
+          attachments.push({ Filename: filename, Content: base64Data });
+          return '';
+        },
+      );
+      const payload: Record<string, unknown> = {
+        ToEmail: recipient,
+        Subject: subject,
+        SubmittedContent: cleanedContent,
+        SenderEmail: this.status(senderEmail).sender,
+        SenderName: this.status(senderEmail).senderName,
+        CampaignName: kind === 'autoreply' ? 'Inbox automatic reply' : 'Visible Marketing',
+      };
+      if (attachments.length > 0) payload.Attachments = attachments;
       const response = await fetch(SEND_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', APIKey: this.config.get<string>('ENGINEMAILER_API_KEY') },
-        body: JSON.stringify({ ToEmail: recipient, Subject: subject, SubmittedContent: content,
-          SenderEmail: this.status(senderEmail).sender, SenderName: this.status(senderEmail).senderName, CampaignName: kind === 'autoreply' ? 'Inbox automatic reply' : 'Visible Marketing' }),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(20000),
       });
       const data = await response.json() as any;
@@ -105,9 +140,10 @@ export class MailerService {
         delivery.detail = 'EngineMailer rejected the request. Check the sending domain, account quota, and API key in the portal.';
       }
       }
-    } catch {
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
       delivery.status = 'unknown';
-      delivery.detail = `Submission outcome unknown. Check ${usingGmail ? 'Gmail Sent mail and connection' : 'EngineMailer'} before retrying to avoid duplicates.`;
+      delivery.detail = `Submission outcome unknown (${reason}). Check ${usingGmail ? 'Gmail Sent mail and connection' : 'EngineMailer'} before retrying to avoid duplicates.`;
     }
     return this.deliveries.save(delivery);
   }

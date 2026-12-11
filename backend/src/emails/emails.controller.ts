@@ -1,6 +1,5 @@
-import { UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, Request, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { Controller, Get, Post, Body, Param, Put, Delete } from '@nestjs/common';
 import { EmailsService } from './emails.service';
 import { Email } from './email.entity';
 import { ContactsService } from '../contacts/contacts.service';
@@ -14,41 +13,42 @@ export class EmailsController {
   ) {}
 
   @Get()
-  findAll(): Promise<Email[]> {
-    return this.emailsService.findAll();
+  findAll(@Request() req): Promise<Email[]> {
+    return this.emailsService.findAll(req.user.userId);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string): Promise<Email> {
-    return this.emailsService.findOne(+id);
+  findOne(@Param('id') id: string, @Request() req): Promise<Email> {
+    return this.emailsService.findOne(+id, req.user.userId);
   }
 
   @Post()
-  create(@Body() createEmailDto: any): Promise<Email> {
-    return this.emailsService.create(createEmailDto);
+  create(@Body() createEmailDto: any, @Request() req): Promise<Email> {
+    return this.emailsService.create(createEmailDto, req.user.userId);
   }
 
   @Put(':id')
-  update(@Param('id') id: string, @Body() updateEmailDto: any): Promise<Email> {
-    return this.emailsService.update(+id, updateEmailDto);
+  update(@Param('id') id: string, @Body() updateEmailDto: any, @Request() req): Promise<Email> {
+    return this.emailsService.update(+id, updateEmailDto, req.user.userId);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string): Promise<void> {
-    return this.emailsService.remove(+id);
+  remove(@Param('id') id: string, @Request() req): Promise<void> {
+    return this.emailsService.remove(+id, req.user.userId);
   }
 
   @Get(':id/personalize/:contactId')
   async personalizeForContact(
     @Param('id') emailId: string,
     @Param('contactId') contactId: string,
+    @Request() req,
   ): Promise<{ subject: string; content: string }> {
-    const contact = await this.contactsService.findOne(+contactId);
-    return this.emailsService.personalizeForContact(+emailId, contact);
+    const contact = await this.contactsService.findOne(+contactId, req.user.userId);
+    return this.emailsService.personalizeForContact(+emailId, contact, req.user.userId);
   }
 
   @Get(':id/variables')
-  async getTemplateVariables(@Param('id') emailId: string): Promise<string[]> {
-    return this.emailsService.getTemplateVariables(+emailId);
+  async getTemplateVariables(@Param('id') emailId: string, @Request() req): Promise<string[]> {
+    return this.emailsService.getTemplateVariables(+emailId, req.user.userId);
   }
 }

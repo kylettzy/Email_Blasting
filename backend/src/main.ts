@@ -9,8 +9,8 @@ import { existsSync } from 'fs';
 export async function createApp() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.enableCors({ origin: true, credentials: true });
-  app.useBodyParser('json', { limit: '10mb' });
-  app.useBodyParser('urlencoded', { limit: '10mb', extended: true });
+  app.useBodyParser('json', { limit: '100mb' });
+  app.useBodyParser('urlencoded', { limit: '100mb', extended: true });
   app.use((req, res, next) => {
     if (req.url === '/api' || req.url.startsWith('/api/')) req.url = req.url.slice(4) || '/';
     next();

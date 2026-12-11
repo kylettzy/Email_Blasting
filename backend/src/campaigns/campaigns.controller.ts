@@ -1,6 +1,5 @@
-import { UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, Request, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { Controller, Get, Post, Body, Param, Put, Delete } from '@nestjs/common';
 import { CampaignsService } from './campaigns.service';
 import { Campaign } from './campaign.entity';
 
@@ -10,27 +9,27 @@ export class CampaignsController {
   constructor(private campaignsService: CampaignsService) {}
 
   @Get()
-  findAll(): Promise<Campaign[]> {
-    return this.campaignsService.findAll();
+  findAll(@Request() req): Promise<Campaign[]> {
+    return this.campaignsService.findAll(req.user.userId);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string): Promise<Campaign> {
-    return this.campaignsService.findOne(+id);
+  findOne(@Param('id') id: string, @Request() req): Promise<Campaign> {
+    return this.campaignsService.findOne(+id, req.user.userId);
   }
 
   @Post()
-  create(@Body() createCampaignDto: any): Promise<Campaign> {
-    return this.campaignsService.create(createCampaignDto);
+  create(@Body() createCampaignDto: any, @Request() req): Promise<Campaign> {
+    return this.campaignsService.create(createCampaignDto, req.user.userId);
   }
 
   @Put(':id')
-  update(@Param('id') id: string, @Body() updateCampaignDto: any): Promise<Campaign> {
-    return this.campaignsService.update(+id, updateCampaignDto);
+  update(@Param('id') id: string, @Body() updateCampaignDto: any, @Request() req): Promise<Campaign> {
+    return this.campaignsService.update(+id, updateCampaignDto, req.user.userId);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string): Promise<void> {
-    return this.campaignsService.remove(+id);
+  remove(@Param('id') id: string, @Request() req): Promise<void> {
+    return this.campaignsService.remove(+id, req.user.userId);
   }
 }

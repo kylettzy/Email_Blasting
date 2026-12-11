@@ -5,6 +5,9 @@ export class Email {
   @PrimaryGeneratedColumn()
   id: number;
 
+  @Column({ nullable: true })
+  userId: number;
+
   @Column()
   subject: string;
 

@@ -10,25 +10,25 @@ export class CampaignsService {
     private campaignsRepository: Repository<Campaign>,
   ) {}
 
-  async create(createCampaignDto: Partial<Campaign>): Promise<Campaign> {
-    const campaign = this.campaignsRepository.create(createCampaignDto);
+  async create(createCampaignDto: Partial<Campaign>, userId?: number): Promise<Campaign> {
+    const campaign = this.campaignsRepository.create({ ...createCampaignDto, ...(userId ? { userId } : {}) });
     return this.campaignsRepository.save(campaign);
   }
 
-  async findAll(): Promise<Campaign[]> {
-    return this.campaignsRepository.find();
+  async findAll(userId?: number): Promise<Campaign[]> {
+    return userId ? this.campaignsRepository.find({ where: { userId } }) : this.campaignsRepository.find();
   }
 
-  async findOne(id: number): Promise<Campaign> {
-    return this.campaignsRepository.findOne({ where: { id } });
+  async findOne(id: number, userId?: number): Promise<Campaign> {
+    return this.campaignsRepository.findOne({ where: userId ? { id, userId } : { id } });
   }
 
-  async update(id: number, updateCampaignDto: any): Promise<Campaign> {
-    await this.campaignsRepository.update(id, updateCampaignDto);
-    return this.findOne(id);
+  async update(id: number, updateCampaignDto: any, userId?: number): Promise<Campaign> {
+    await this.campaignsRepository.update(userId ? { id, userId } : id, updateCampaignDto);
+    return this.findOne(id, userId);
   }
 
-  async remove(id: number): Promise<void> {
-    await this.campaignsRepository.delete(id);
+  async remove(id: number, userId?: number): Promise<void> {
+    await this.campaignsRepository.delete(userId ? { id, userId } : id);
   }
 }

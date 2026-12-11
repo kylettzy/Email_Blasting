@@ -18,21 +18,33 @@ export default function ContactImport({ onImported, disabled }: { onImported: ()
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [report, setReport] = useState<Report | null>(null);
+  const [confirmMissing, setConfirmMissing] = useState(false);
 
-  async function upload() {
+  async function upload(allowMissingDetails = false) {
     if (!file) return;
-    setBusy(true); setError(''); setReport(null);
+    setBusy(true); setError(''); setReport(null); setConfirmMissing(false);
     try {
       if (file.size > 1024 * 1024) throw new Error('Please choose a CSV file under 1 MB.');
       if (sourceType === 'event' && !eventName.trim()) throw new Error('Enter the event name for this audience.');
-      const result = await api<Report>('/contacts/import', 'POST', { csv: await file.text(), subscribed, sourceType, eventName: sourceType === 'event' ? eventName.trim() : undefined });
+      const result = await api<Report>('/contacts/import', 'POST', { csv: await file.text(), subscribed, sourceType, eventName: sourceType === 'event' ? eventName.trim() : undefined, allowMissingDetails });
       setReport(result);
-      try { 
-        await onImported(); 
-      } catch { 
-        setError('Import completed, but the contact list could not refresh automatically. Reload the page to view updated contacts.'); 
+      if (!allowMissingDetails && result.errors.some(item => item.message.includes('First name, Last name, and Company are required.'))) {
+        setConfirmMissing(true);
       }
-    } catch (err) { setError(err instanceof Error ? err.message : 'Import failed.'); }
+      if (result.imported > 0) {
+        try { 
+          await onImported(); 
+        } catch { 
+          setError('Import completed, but the contact list could not refresh automatically. Reload the page to view updated contacts.'); 
+        }
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Import failed.';
+      setError(message);
+      if (!allowMissingDetails && message.startsWith('Missing column:')) {
+        setConfirmMissing(true);
+      }
+    }
     finally { setBusy(false); }
   }
 
@@ -112,7 +124,7 @@ export default function ContactImport({ onImported, disabled }: { onImported: ()
             type="button" 
             className="action primary text-sm shadow-sm" 
             disabled={!file || busy || disabled} 
-            onClick={upload}
+            onClick={() => upload(false)}
           >
             {busy ? 'Importing contacts…' : 'Import Contacts'}
           </button>
@@ -120,6 +132,32 @@ export default function ContactImport({ onImported, disabled }: { onImported: ()
       </fieldset>
 
       {error && <p role="alert" className="notice error mt-4 text-sm">{error}</p>}
+
+      {confirmMissing && (
+        <div className="notice mt-4 text-sm border border-amber-300 bg-amber-50 text-amber-900 rounded-lg p-3" role="alert">
+          <p className="font-semibold mb-2">
+            Some contacts or columns have missing details (First name, Last name, or Company). Do you still want to continue importing them?
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="action primary text-xs"
+              disabled={busy}
+              onClick={() => upload(true)}
+            >
+              Yes, Continue Import
+            </button>
+            <button
+              type="button"
+              className="action text-xs"
+              disabled={busy}
+              onClick={() => setConfirmMissing(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {report && (
         <div className="notice mt-4 text-sm" role="status">

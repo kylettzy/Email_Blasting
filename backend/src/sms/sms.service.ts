@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
@@ -108,6 +108,14 @@ export class SmsService {
       order: { id: 'DESC' },
       take: limit,
     });
+  }
+
+  async deleteHistory(id: number): Promise<{ deleted: boolean; id: number }> {
+    const result = await this.smsDeliveries.delete(id);
+    if (!result.affected) {
+      throw new NotFoundException('SMS delivery record not found.');
+    }
+    return { deleted: true, id };
   }
 
   private cleanPhoneNumber(number: string): string {

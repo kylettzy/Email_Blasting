@@ -1,5 +1,5 @@
 import { GmailService } from './gmail.service';
-import { Body, Controller, Get, Post, UseGuards, Request } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, UseGuards, Request } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsUUID, Min, IsString, MaxLength, MinLength } from 'class-validator';
 import { MailerService } from './mailer.service';
@@ -25,5 +25,7 @@ export class MailController {
   @Post('gmail/complete') complete(@Body() dto: GmailCallbackDto, @Request() req) { return this.gmail.complete(req.user.userId, req.user.email, dto.code, dto.state); }
   @Post('gmail/disconnect') disconnect(@Request() req) { return this.gmail.disconnect(req.user.userId, req.user.email); }
   @Get('history') history() { return this.mailer.history(); }
+  @Post('history/:id/resend') resend(@Param('id', ParseIntPipe) id: number, @Request() req) { return this.mailer.resend(id, req.user.email); }
+  @Delete('history/:id') deleteHistory(@Param('id', ParseIntPipe) id: number) { return this.mailer.deleteHistory(id); }
   @Post('blast') blast(@Body() dto: BlastDto, @Request() req) { return this.mailer.blast(dto.emailId, dto.contactIds, dto.batchId, req.user.email); }
 }

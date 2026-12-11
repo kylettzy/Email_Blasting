@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { api, apiBlob, session } from '../api';
-import DesktopDownload from '../components/DesktopDownload';
+import WorkspaceLayout from '../components/WorkspaceLayout';
 
 type Job = { id: string; prompt: string; kind: 'image' | 'video'; status: string };
 type Message = { role: 'user' | 'model'; text: string; job?: Job };
@@ -170,28 +170,16 @@ export default function AiStudio() {
   }
 
   return (
-    <main className="workspace ai-workspace">
-      {/* Top Futuristic Light Header */}
-      <header className="topbar">
-        <Link className="brand" to="/app/contacts">
-          <span className="brand-icon">✦</span>
-          <span>Visible <span className="text-indigo-600">Marketing</span></span>
-        </Link>
-        <div className="flex items-center gap-3">
-          <DesktopDownload compact />
-          <div className="hidden sm:flex items-center gap-2 bg-slate-100 px-3.5 py-1.5 rounded-full border border-slate-200 text-xs font-semibold">
-            <span className="w-2 h-2 rounded-full bg-purple-500 shadow-sm animate-pulse"></span>
-            <span className="text-purple-700">AI Creative Engine: Ready</span>
-          </div>
-          <Link className="action text-xs" to="/app/sms">
-            📱 SMS Broadcast
-          </Link>
-          <Link className="action text-xs" to="/app/contacts">
-            ← Back to Workspace
-          </Link>
+    <WorkspaceLayout
+      title="AI Creative Studio"
+      description="Multimodal copywriting, image synthesis, and video generation"
+      headerActions={
+        <div className="hidden sm:flex items-center gap-2 bg-slate-100 px-3.5 py-1.5 rounded-full border border-slate-200 text-xs font-semibold">
+          <span className="w-2 h-2 rounded-full bg-purple-500 shadow-sm animate-pulse"></span>
+          <span className="text-purple-700">AI Creative Engine: Ready</span>
         </div>
-      </header>
-
+      }
+    >
       <div className="ai-layout">
         {/* Sidebar: Creative Asset Library */}
         <aside className="panel ai-sidebar">
@@ -378,6 +366,6 @@ export default function AiStudio() {
           </div>
         </section>
       </div>
-    </main>
+    </WorkspaceLayout>
   );
 }

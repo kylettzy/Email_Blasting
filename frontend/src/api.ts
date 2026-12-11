@@ -1,8 +1,8 @@
 const base = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 export const session = {
-  get: () => sessionStorage.getItem('visible-token'),
-  set: (token: string) => sessionStorage.setItem('visible-token', token),
-  clear: () => sessionStorage.removeItem('visible-token'),
+  get: () => localStorage.getItem('visible-token'),
+  set: (token: string) => localStorage.setItem('visible-token', token),
+  clear: () => localStorage.removeItem('visible-token'),
 };
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const token = session.get();

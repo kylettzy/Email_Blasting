@@ -5,6 +5,9 @@ export class Campaign {
   @PrimaryGeneratedColumn()
   id: number;
 
+  @Column({ nullable: true })
+  userId: number;
+
   @Column()
   name: string;
 

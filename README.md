@@ -219,3 +219,33 @@ npm run desktop:build
 
 The signed-ready NSIS installer is created in `release/` and a web-download copy is published to `frontend/dist/downloads/Visible-Marketing-Setup.exe`. The logged-in navigation links to that file. Desktop data is stored in the current Windows user's AppData folder; `.env`, API keys, the website database, and backups are excluded from the installer.
 
+---
+
+## Troubleshooting
+
+### SQLite `DriverPackageNotInstalledError` on `npm start`
+
+If `npm start` fails with:
+
+```text
+DriverPackageNotInstalledError: SQLite package has not been found installed. Please run "npm install sqlite3".
+```
+
+This usually means `backend/node_modules/sqlite3` is installed, but its native binary (`node_sqlite3.node`) was not downloaded because npm blocked install scripts.
+
+Run `prebuild-install` directly in `backend/node_modules/sqlite3` to fetch the prebuilt N-API binary:
+
+```powershell
+cd backend\node_modules\sqlite3
+..\..\node_modules\.bin\prebuild-install.cmd -r napi
+```
+
+Then return to the project root and verify `sqlite3` loads:
+
+```powershell
+cd ..\..\..
+node -e "require('./backend/node_modules/sqlite3')"
+```
+
+Once that exits without errors, run `npm start` again.
+

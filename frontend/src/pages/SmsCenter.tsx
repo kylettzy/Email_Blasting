@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { api, session } from '../api';
-import DesktopDownload from '../components/DesktopDownload';
+import WorkspaceLayout from '../components/WorkspaceLayout';
 
 type Contact = {
   id: number;
@@ -321,58 +321,26 @@ export default function SmsCenter() {
   }
 
   return (
-    <main className="workspace">
-      {/* Top Futuristic Light Header */}
-      <header className="topbar">
-        <Link to="/app/contacts" className="brand">
-          <span className="brand-icon">✦</span>
-          <span>Visible <span className="text-indigo-600">Marketing</span></span>
-        </Link>
-        <div className="flex items-center gap-3">
-          <DesktopDownload compact />
-          <div className="hidden sm:flex items-center gap-2 bg-slate-100 px-3.5 py-1.5 rounded-full border border-slate-200 text-xs">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                status?.simulated
-                  ? 'bg-amber-500'
-                  : status?.isConfigured
-                  ? 'bg-emerald-500 animate-pulse'
-                  : 'bg-slate-400'
-              }`}
-            ></span>
-            <span className="text-slate-700 font-semibold">
-              Gateway: {status ? (status.simulated ? 'Simulated / Safe Mode' : 'Personal Phone') : 'Connecting…'}
-            </span>
-          </div>
-          <Link className="action text-xs" to="/app/mail">
-            ✉️ Email Broadcast
-          </Link>
-          <Link className="action text-xs" to="/app/contacts">
-            ← Back to Workspace
-          </Link>
+    <WorkspaceLayout
+      title="SMS Broadcast"
+      description="Personal mobile SMS gateway with live segment counter & merge tags"
+      headerActions={
+        <div className="hidden sm:flex items-center gap-2 bg-slate-100 px-3.5 py-1.5 rounded-full border border-slate-200 text-xs">
+          <span
+            className={`w-2 h-2 rounded-full ${
+              status?.simulated
+                ? 'bg-amber-500'
+                : status?.isConfigured
+                ? 'bg-emerald-500 animate-pulse'
+                : 'bg-slate-400'
+            }`}
+          ></span>
+          <span className="text-slate-700 font-semibold">
+            Gateway: {status ? (status.simulated ? 'Simulated / Safe Mode' : 'Personal Phone') : 'Connecting…'}
+          </span>
         </div>
-      </header>
-
-      {/* Floating Segmented Navigation */}
-      <nav className="tabs" aria-label="Marketing Workspace Navigation">
-        <Link to="/app/contacts">Audience & Contacts</Link>
-        <Link to="/app/campaigns">Campaigns</Link>
-        <Link to="/app/emails">Email Templates</Link>
-        <Link to="/app/automations">Automations</Link>
-        <Link to="/app/mail">
-          <span>✉️</span>
-          <span>Campaign Broadcast</span>
-        </Link>
-        <Link to="/app/sms" className="active">
-          <span>📱</span>
-          <span>SMS Broadcast</span>
-        </Link>
-        <Link to="/app/ai">
-          <span className="text-purple-600">✦</span>
-          <span>AI Creative Studio</span>
-        </Link>
-        <DesktopDownload />
-      </nav>
+      }
+    >
 
       {/* Hero Header */}
       <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -990,6 +958,6 @@ export default function SmsCenter() {
           </div>
         )}
       </section>
-    </main>
+    </WorkspaceLayout>
   );
 }

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ClipboardEvent, FormEvent } from 'react';
-import { Link, NavLink, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import { api, session } from '../api';
 import ContactImport from '../components/ContactImport';
-import DesktopDownload from '../components/DesktopDownload';
+import WorkspaceLayout from '../components/WorkspaceLayout';
 
 type Row = { id: number; [key: string]: string | number | boolean };
 type Field = {
@@ -160,8 +160,10 @@ function RichTextField({ name, required, initialValue }: { name: string; require
   const editor = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  const pdfFile = useRef<HTMLInputElement>(null);
   const savedRange = useRef<Range | null>(null);
   const [inserting, setInserting] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
 
   function sync() {
     if (!input.current || !editor.current) return;
@@ -224,17 +226,95 @@ function RichTextField({ name, required, initialValue }: { name: string; require
     insertNodeAtCursor(img);
   }
 
+  function insertPdf(selected: File) {
+    if (selected.size > 60 * 1024 * 1024) {
+      window.alert('PDF file must be 60 MB or smaller to embed in an email template.');
+      return;
+    }
+    setInserting(true);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (dataUrl) {
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = selected.name;
+        link.textContent = `📄 ${selected.name} (${Math.max(1, Math.round(selected.size / 1024))} KB)`;
+        link.style.display = 'inline-block';
+        link.style.padding = '8px 12px';
+        link.style.margin = '8px 0';
+        link.style.borderRadius = '8px';
+        link.style.backgroundColor = '#f1f5f9';
+        link.style.border = '1px solid #cbd5e1';
+        link.style.color = '#1e293b';
+        link.style.fontWeight = '600';
+        link.style.textDecoration = 'none';
+        insertNodeAtCursor(link);
+      }
+      setInserting(false);
+    };
+    reader.onerror = () => setInserting(false);
+    reader.readAsDataURL(selected);
+  }
+
+  function handlePdfSelected(event: React.ChangeEvent<HTMLInputElement>) {
+    const selected = event.target.files?.[0];
+    if (!selected) return;
+    insertPdf(selected);
+    event.target.value = '';
+  }
+
+  async function handleDrop(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragOver(false);
+    const droppedFiles = Array.from(event.dataTransfer?.files || []);
+    if (!droppedFiles.length) return;
+    for (const dropped of droppedFiles) {
+      if (dropped.type === 'application/pdf' || dropped.name.toLowerCase().endsWith('.pdf')) {
+        insertPdf(dropped);
+      } else if (dropped.type.startsWith('image/')) {
+        setInserting(true);
+        try {
+          const optimized = await optimizeImageFile(dropped);
+          insertImg(optimized, dropped.name);
+        } finally {
+          setInserting(false);
+        }
+      }
+    }
+  }
+
   function paste(event: ClipboardEvent<HTMLDivElement>) {
     event.preventDefault();
+    const files = Array.from(event.clipboardData?.files || []);
+    const pdfs = files.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+    if (pdfs.length > 0) {
+      pdfs.forEach(insertPdf);
+      return;
+    }
     const html = event.clipboardData.getData('text/html');
     const text = event.clipboardData.getData('text/plain');
     document.execCommand('insertHTML', false, html ? sanitizeRichHtml(html) : escapeHtml(text).replace(/\n/g, '<br>'));
     sync();
   }
 
-  function toggleBold() {
+  function applyFormat(command: string) {
     editor.current?.focus();
-    document.execCommand('bold');
+    document.execCommand(command);
+    sync();
+  }
+
+  function insertVariable(tag: string) {
+    const el = editor.current;
+    if (!el) return;
+    el.focus();
+    const sel = window.getSelection();
+    if (savedRange.current && sel) {
+      sel.removeAllRanges();
+      sel.addRange(savedRange.current);
+    }
+    document.execCommand('insertText', false, tag);
+    saveSelection();
     sync();
   }
 
@@ -269,12 +349,25 @@ function RichTextField({ name, required, initialValue }: { name: string; require
 
   return (
     <div className="rich-field">
-      <div className="rich-toolbar" aria-label="Formatting tools">
-        <button type="button" onClick={toggleBold} title="Bold text">
+      <div className="rich-toolbar flex flex-wrap items-center gap-1.5" aria-label="Formatting tools">
+        <button type="button" className="whitespace-nowrap" onClick={() => applyFormat('bold')} title="Bold text">
           <strong>B</strong>
+        </button>
+        <button type="button" className="whitespace-nowrap" onClick={() => applyFormat('italic')} title="Italic text">
+          <em>I</em>
+        </button>
+        <button type="button" className="whitespace-nowrap" onClick={() => applyFormat('underline')} title="Underline text">
+          <u>U</u>
+        </button>
+        <button type="button" className="whitespace-nowrap" onClick={() => applyFormat('insertUnorderedList')} title="Bulleted list">
+          • List
+        </button>
+        <button type="button" className="whitespace-nowrap" onClick={() => applyFormat('insertOrderedList')} title="Numbered list">
+          1. List
         </button>
         <button
           type="button"
+          className="whitespace-nowrap"
           disabled={inserting}
           onClick={() => {
             saveSelection();
@@ -286,21 +379,72 @@ function RichTextField({ name, required, initialValue }: { name: string; require
         </button>
         <button
           type="button"
+          className="whitespace-nowrap"
           onClick={promptImageUrl}
           title="Insert image from web URL"
         >
           🔗 Image URL
         </button>
-        <span className="text-xs text-slate-500 ml-auto flex items-center pr-2 font-medium">
-          Supports bold & pictures
+        <button
+          type="button"
+          className="whitespace-nowrap"
+          disabled={inserting}
+          onMouseDown={e => {
+            e.preventDefault();
+            saveSelection();
+          }}
+          onClick={() => pdfFile.current?.click()}
+          title="Attach PDF file"
+        >
+          📄 Add PDF
+        </button>
+        <span className="text-xs text-slate-500 ml-auto flex items-center pr-2 font-medium whitespace-nowrap">
+          Supports formatting, lists & pictures
         </span>
       </div>
+      <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-slate-200 bg-slate-50/70" aria-label="Insert personalization tags">
+        <span className="text-xs font-semibold text-slate-500 mr-1">Insert field:</span>
+        {[
+          { label: 'First Name', tag: '{{firstName}}' },
+          { label: 'Last Name', tag: '{{lastName}}' },
+          { label: 'Company', tag: '{{company}}' },
+          { label: 'Email', tag: '{{email}}' },
+          { label: 'Position', tag: '{{position}}' },
+        ].map(item => (
+          <button
+            key={item.tag}
+            type="button"
+            onMouseDown={e => {
+              e.preventDefault();
+              saveSelection();
+            }}
+            onClick={() => insertVariable(item.tag)}
+            className="px-2 py-1 text-xs font-semibold rounded-md bg-white border border-slate-200 text-indigo-700 hover:bg-indigo-50 hover:border-indigo-300 transition-colors"
+            title={`Insert ${item.tag}`}
+          >
+            + {item.label}
+          </button>
+        ))}
+      </div>
       <div
-        className="rich-editor"
+        className={`rich-editor${dragOver ? ' ring-2 ring-indigo-500 bg-indigo-50/40' : ''}`}
         ref={editor}
         contentEditable
         suppressContentEditableWarning
         onInput={sync}
+        onDragOver={e => {
+          e.preventDefault();
+          if (!dragOver) setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={handleDrop}
+        onKeyDown={e => {
+          if (e.key === 'Tab') {
+            e.preventDefault();
+            document.execCommand(e.shiftKey ? 'outdent' : 'indent');
+            sync();
+          }
+        }}
         onPaste={paste}
         onBlur={sync}
         onKeyUp={saveSelection}
@@ -313,6 +457,13 @@ function RichTextField({ name, required, initialValue }: { name: string; require
         accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
         className="sr-only"
         onChange={handleFileSelected}
+      />
+      <input
+        ref={pdfFile}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="sr-only"
+        onChange={handlePdfSelected}
       />
       <input
         ref={input}
@@ -350,26 +501,39 @@ export default function Workspace() {
 
 function WorkspaceSection({ section }: { section: string }) {
   const config = sections[section];
-  const navigate = useNavigate();
   const [rows, setRows] = useState<Row[]>([]);
   const [editing, setEditing] = useState<Row | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [email, setEmail] = useState('');
   const [formKey, setFormKey] = useState(0);
   const [audienceFilter, setAudienceFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [contactSource, setContactSource] = useState<'individual' | 'event'>('individual');
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [showFormModal, setShowFormModal] = useState(false);
 
   useEffect(() => {
     if (!session.get() || !config) return;
     let cancelled = false;
-    Promise.all([api<Row[]>(`/${section}`), api<{ email: string }>('/auth/profile')])
-      .then(([items, profile]) => { if (!cancelled) { setRows(items); setEmail(profile.email); } })
-      .catch(err => { if (!cancelled) setError(err.message); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    const fetchRows = (isInitial = false) => {
+      if (isInitial) setLoading(true);
+      api<Row[]>(`/${section}`)
+        .then((items) => { if (!cancelled) setRows(items); })
+        .catch(err => { if (!cancelled && isInitial) setError(err.message); })
+        .finally(() => { if (!cancelled && isInitial) setLoading(false); });
+    };
+    fetchRows(true);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchRows(false);
+      }
+    }, 15000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
   }, [section, config]);
 
   if (!session.get()) return <Navigate to="/login" replace />;
@@ -381,11 +545,17 @@ function WorkspaceSection({ section }: { section: string }) {
       .filter(row => row.sourceType === 'event' && row.eventName)
       .map(row => String(row.eventName)),
   )).sort((a, b) => a.localeCompare(b));
-  const visibleRows = section !== 'contacts' || audienceFilter === 'all'
+  const filteredByAudience = section !== 'contacts' || audienceFilter === 'all'
     ? rows
     : audienceFilter === 'individual'
       ? rows.filter(row => String(row.sourceType || 'individual') !== 'event')
       : rows.filter(row => row.sourceType === 'event' && row.eventName === audienceFilter.slice(6));
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const visibleRows = (section === 'contacts' || section === 'emails') && normalizedQuery
+    ? filteredByAudience.filter(row =>
+        Object.values(row).some(val => String(val ?? '').toLowerCase().includes(normalizedQuery)),
+      )
+    : filteredByAudience;
   const tableFields = section === 'contacts'
     ? config.fields.filter(field => ['firstName', 'lastName', 'company', 'position', 'email', 'phone'].includes(field.key))
     : config.fields.slice(0, 3);
@@ -396,7 +566,7 @@ function WorkspaceSection({ section }: { section: string }) {
     try {
       const saved = await api<Row>(`/${section}${editing ? `/${editing.id}` : ''}`, editing ? 'PUT' : 'POST', body);
       setRows(current => editing ? current.map(row => row.id === saved.id ? saved : row) : [...current, saved]);
-      setEditing(null); setContactSource('individual'); setFormKey(key => key + 1); setNotice('Saved successfully.');
+      setEditing(null); setContactSource('individual'); setFormKey(key => key + 1); setShowFormModal(false); setNotice('Saved successfully.');
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save'); }
     finally { setBusy(false); }
   }
@@ -415,62 +585,10 @@ function WorkspaceSection({ section }: { section: string }) {
   }
 
   return (
-    <main className="workspace">
-      {/* Modern Topbar */}
-      <header className="topbar">
-        <Link to="/" className="brand">
-          <span className="brand-icon">✦</span>
-          <span>Visible <span className="text-indigo-600">Marketing</span></span>
-        </Link>
-        <div className="flex items-center gap-4 flex-wrap">
-          <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200 text-xs">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-sm"></span>
-            <span className="text-slate-700 font-medium truncate max-w-[200px]">{email}</span>
-          </div>
-          <button 
-            className="action text-xs hover:border-red-400 hover:text-red-600" 
-            onClick={() => { session.clear(); navigate('/login'); }}
-          >
-            Log out
-          </button>
-        </div>
-      </header>
-
-      {/* Page Title */}
-      <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">{config.title}</h1>
-          <p className="muted text-sm mt-1">{config.description}</p>
-        </div>
-      </div>
-
-      {/* Floating Segmented Navigation */}
-      <nav className="tabs" aria-label="Marketing Workspace Navigation">
-        <NavLink to="/app/contacts">Audience & Contacts</NavLink>
-        <NavLink to="/app/campaigns">Campaigns</NavLink>
-        <NavLink to="/app/emails">Email Templates</NavLink>
-        <NavLink to="/app/automations">Automations</NavLink>
-        <NavLink to="/app/mail">
-          <span>✉️</span>
-          <span>Campaign Broadcast</span>
-        </NavLink>
-        <NavLink to="/app/sms">
-          <span>📱</span>
-          <span>SMS Broadcast</span>
-        </NavLink>
-        <NavLink to="/app/ai">
-          <span className="text-purple-600">✦</span>
-          <span>AI Creative Studio</span>
-        </NavLink>
-        <DesktopDownload />
-      </nav>
+    <WorkspaceLayout title={config.title} description={config.description}>
 
       {error && <p role="alert" className="notice error">{error}</p>}
       {notice && <p role="status" className="notice">{notice}</p>}
-
-      {section === 'contacts' && (
-        <ContactImport disabled={busy || loading} onImported={async () => { setRows(await api<Row[]>('/contacts')); }} />
-      )}
 
       {/* Records Table Panel */}
       <section className="panel">
@@ -483,31 +601,79 @@ function WorkspaceSection({ section }: { section: string }) {
               </span>
             </h2>
           </div>
-          <button 
-            className="action text-xs" 
-            onClick={() => { setLoading(true); api<Row[]>(`/${section}`).then(setRows).finally(() => setLoading(false)); }}
-            title="Refresh list"
-          >
-            Refresh
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {section === 'contacts' && (
+              <button
+                type="button"
+                className="action text-xs"
+                onClick={() => setShowImportModal(true)}
+              >
+                Import Contacts
+              </button>
+            )}
+            <button
+              type="button"
+              className="action primary text-xs"
+              onClick={() => {
+                setEditing(null);
+                setContactSource('individual');
+                setFormKey(k => k + 1);
+                setShowFormModal(true);
+              }}
+            >
+              + Add New Record
+            </button>
+          </div>
         </div>
 
-        {section === 'contacts' && rows.length > 0 && (
-          <div className="mb-5 max-w-md">
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Audience group
-              <select className="mt-2 normal-case tracking-normal" value={audienceFilter} onChange={event => setAudienceFilter(event.target.value)}>
-                <option value="all">All contacts ({rows.length})</option>
-                <option value="individual">Individuals ({individualCount})</option>
-                <optgroup label="Events">
-                  {eventGroups.map(eventName => (
-                    <option key={eventName} value={`event:${eventName}`}>
-                      {eventName} ({rows.filter(row => row.sourceType === 'event' && row.eventName === eventName).length})
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </label>
+        {(section === 'contacts' || section === 'emails') && (
+          <div className="mb-5 flex flex-col sm:flex-row sm:items-end sm:justify-end gap-3">
+            <div className="w-full sm:w-72">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Search {section === 'contacts' ? 'contacts' : 'email templates'}
+                <div className="relative mt-1.5">
+                  <svg
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth={2}
+                    stroke="currentColor"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 6.05 6.05a7.5 7.5 0 0 0 10.6 10.6Z" />
+                  </svg>
+                  <input
+                    type="search"
+                    className="w-full pl-9 pr-3 py-2 text-xs font-normal normal-case tracking-normal text-slate-800 bg-white border border-slate-200 rounded-xl shadow-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                    placeholder={section === 'contacts' ? 'Search by name, email, company, phone…' : 'Search by template name or subject…'}
+                    value={searchQuery}
+                    onChange={event => setSearchQuery(event.target.value)}
+                  />
+                </div>
+              </label>
+            </div>
+            {section === 'contacts' && rows.length > 0 && (
+              <div className="w-full sm:w-56">
+                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Audience group
+                  <select
+                    className="mt-1.5 w-full px-3 py-2 text-xs font-medium normal-case tracking-normal text-slate-800 bg-white border border-slate-200 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                    value={audienceFilter}
+                    onChange={event => setAudienceFilter(event.target.value)}
+                  >
+                    <option value="all">All contacts ({rows.length})</option>
+                    <option value="individual">Individuals ({individualCount})</option>
+                    <optgroup label="Events">
+                      {eventGroups.map(eventName => (
+                        <option key={eventName} value={`event:${eventName}`}>
+                          {eventName} ({rows.filter(row => row.sourceType === 'event' && row.eventName === eventName).length})
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </label>
+              </div>
+            )}
           </div>
         )}
 
@@ -534,6 +700,7 @@ function WorkspaceSection({ section }: { section: string }) {
                     <th key={field.key}>{field.label}</th>
                   ))}
                   {section === 'contacts' && <th>Audience</th>}
+                  {section === 'contacts' && <th>Event</th>}
                   <th className="text-right pr-6">Actions</th>
                 </tr>
               </thead>
@@ -546,15 +713,20 @@ function WorkspaceSection({ section }: { section: string }) {
                       </td>
                     ))}
                     {section === 'contacts' && (
-                      <td>
-                        <span className={`inline-flex max-w-48 truncate rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          row.sourceType === 'event'
-                            ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200'
-                            : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200'
-                        }`}>
-                          {row.sourceType === 'event' ? String(row.eventName || 'Event') : 'Individual'}
-                        </span>
-                      </td>
+                      <>
+                        <td>
+                          <span className={`inline-flex max-w-48 truncate rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            row.sourceType === 'event'
+                              ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200'
+                              : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200'
+                          }`}>
+                            {row.sourceType === 'event' ? 'Event' : 'Individual'}
+                          </span>
+                        </td>
+                        <td className="text-slate-700">
+                          {row.sourceType === 'event' ? String(row.eventName || '—') : '—'}
+                        </td>
+                      </>
                     )}
                     <td className="text-right pr-6 whitespace-nowrap">
                       <button 
@@ -563,6 +735,7 @@ function WorkspaceSection({ section }: { section: string }) {
                           setEditing(row);
                           setContactSource(row.sourceType === 'event' ? 'event' : 'individual');
                           setNotice('');
+                          setShowFormModal(true);
                         }}
                         className="text-indigo-600 hover:text-indigo-800 hover:underline text-xs font-semibold mr-4"
                       >
@@ -584,11 +757,69 @@ function WorkspaceSection({ section }: { section: string }) {
         )}
       </section>
 
-      {/* Add / Edit Form Panel */}
-      <section className="panel">
-        <h2 className="text-lg font-bold text-slate-900 mb-4">
-          {editing ? 'Edit record' : 'Add new record'}
-        </h2>
+      {/* Import Contacts Floating Modal */}
+      {section === 'contacts' && showImportModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+          onClick={() => setShowImportModal(false)}
+        >
+          <div
+            className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-slate-200 p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-slate-900">Import Contacts</h2>
+              <button
+                type="button"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                onClick={() => setShowImportModal(false)}
+                aria-label="Close modal"
+              >
+                ✕
+              </button>
+            </div>
+            <ContactImport
+              disabled={busy || loading}
+              onImported={async () => {
+                setRows(await api<Row[]>('/contacts'));
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Form Floating Modal */}
+      {showFormModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+          onClick={() => {
+            setShowFormModal(false);
+            setEditing(null);
+            setContactSource('individual');
+          }}
+        >
+          <section
+            className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-2xl bg-white shadow-2xl border border-slate-200 p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-slate-900">
+                {editing ? 'Edit record' : 'Add new record'}
+              </h2>
+              <button
+                type="button"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                onClick={() => {
+                  setShowFormModal(false);
+                  setEditing(null);
+                  setContactSource('individual');
+                }}
+                aria-label="Close modal"
+              >
+                ✕
+              </button>
+            </div>
+        {error && <p role="alert" className="notice error mb-4">{error}</p>}
         <form key={`${section}-${editing?.id || 'new'}-${formKey}`} onSubmit={save}>
           {section === 'emails' && (
             <div className="mb-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-slate-700">
@@ -598,15 +829,21 @@ function WorkspaceSection({ section }: { section: string }) {
           )}
           <fieldset disabled={busy || loading}>
             <div className="fields">
-              {config.fields.filter(field => section !== 'contacts' || field.key !== 'eventName' || contactSource === 'event').map(field => (
-                <label key={field.key}>
+              {config.fields.filter(field => section !== 'contacts' || field.key !== 'eventName' || contactSource === 'event').map(field => {
+                const isRichEmailContent = section === 'emails' && field.key === 'content';
+                const Wrapper = isRichEmailContent ? 'div' : 'label';
+                return (
+                <Wrapper
+                  key={field.key}
+                  className={section === 'emails' && (field.key === 'subject' || field.key === 'content') ? 'col-span-full' : undefined}
+                >
                   <div className="flex items-center justify-between">
                     <span>{field.label}</span>
                     {field.required && (
                       <span className="text-xs text-indigo-600 font-semibold">Required</span>
                     )}
                   </div>
-                  {section === 'emails' && field.key === 'content' ? (
+                  {isRichEmailContent ? (
                     <RichTextField name={field.key} required={field.required} initialValue={String(editing?.[field.key] || '')} />
                   ) : field.type === 'textarea' ? (
                     <textarea style={{ resize: 'none' }} className="resize-none" name={field.key} required={field.required} defaultValue={String(editing?.[field.key] || '')} />
@@ -624,15 +861,24 @@ function WorkspaceSection({ section }: { section: string }) {
                   ) : (
                     <input name={field.key} type={field.type || 'text'} required={field.required} defaultValue={String(editing?.[field.key] || '')} />
                   )}
-                </label>
-              ))}
+                </Wrapper>
+                );
+              })}
             </div>
             <div className="flex items-center gap-3 pt-2">
               <button className="action primary text-sm" type="submit">
                 {busy ? 'Saving…' : editing ? 'Save changes' : 'Add record'}
               </button>
               {editing && (
-                <button className="action text-sm" type="button" onClick={() => { setEditing(null); setContactSource('individual'); }}>
+                <button
+                  className="action text-sm"
+                  type="button"
+                  onClick={() => {
+                    setEditing(null);
+                    setContactSource('individual');
+                    setShowFormModal(false);
+                  }}
+                >
                   Cancel
                 </button>
               )}
@@ -640,6 +886,8 @@ function WorkspaceSection({ section }: { section: string }) {
           </fieldset>
         </form>
       </section>
-    </main>
+        </div>
+      )}
+    </WorkspaceLayout>
   );
 }

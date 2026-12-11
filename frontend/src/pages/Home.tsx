@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { session } from '../api';
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<'desktop' | 'mobile'>('desktop');
+  const isLoggedIn = Boolean(session.get());
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] relative overflow-hidden selection:bg-indigo-500 selection:text-white">
@@ -45,12 +47,14 @@ export default function Home() {
           </nav>
 
           <div className="flex items-center gap-3">
-            <Link
-              to="/login"
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 border border-slate-200 hover:border-slate-300 bg-white shadow-sm transition-all"
-            >
-              Sign In
-            </Link>
+            {!isLoggedIn && (
+              <Link
+                to="/login"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 border border-slate-200 hover:border-slate-300 bg-white shadow-sm transition-all"
+              >
+                Sign In
+              </Link>
+            )}
             <Link
               to="/app/contacts"
               className="action primary text-xs font-bold tracking-wide py-2.5 px-5 shadow-[0_4px_16px_rgba(79,70,229,0.35)]"
@@ -99,12 +103,14 @@ export default function Home() {
           >
             Create Free Account
           </Link>
-          <Link
-            to="/login"
-            className="w-full sm:w-auto px-6 py-4 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
-          >
-            Sign In to Existing Workspace
-          </Link>
+          {!isLoggedIn && (
+            <Link
+              to="/login"
+              className="w-full sm:w-auto px-6 py-4 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
+            >
+              Sign In to Existing Workspace
+            </Link>
+          )}
         </div>
 
         {/* Trust Badges */}
@@ -472,12 +478,14 @@ export default function Home() {
               >
                 ✦ Enter Marketing Studio Free
               </Link>
-              <Link
-                to="/login"
-                className="px-8 py-4 rounded-xl text-sm font-semibold text-white bg-white/15 hover:bg-white/20 border border-white/25 backdrop-blur-md transition-all"
-              >
-                Sign In to Account
-              </Link>
+              {!isLoggedIn && (
+                <Link
+                  to="/login"
+                  className="px-8 py-4 rounded-xl text-sm font-semibold text-white bg-white/15 hover:bg-white/20 border border-white/25 backdrop-blur-md transition-all"
+                >
+                  Sign In to Account
+                </Link>
+              )}
             </div>
           </div>
         </div>
