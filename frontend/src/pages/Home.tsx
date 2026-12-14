@@ -1,21 +1,76 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { session } from '../api';
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<'desktop' | 'mobile'>('desktop');
+  const [pointer, setPointer] = useState({ x: 50, y: 25 });
+  const [heroSheen, setHeroSheen] = useState({ x: 50, y: 50, active: false });
+  const heroCardRef = useRef<HTMLDivElement | null>(null);
   const isLoggedIn = Boolean(session.get());
 
-  return (
-    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] relative overflow-hidden selection:bg-indigo-500 selection:text-white">
-      {/* Ambient Radial Futuristic Luminous Orbs (Light Mode) */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1200px] h-[600px] bg-gradient-to-b from-indigo-500/10 via-purple-500/6 to-transparent rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-[500px] -right-32 w-[650px] h-[650px] bg-violet-400/8 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-[1200px] -left-32 w-[650px] h-[650px] bg-sky-400/8 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-[2200px] right-10 w-[700px] h-[700px] bg-indigo-400/8 rounded-full blur-3xl pointer-events-none" />
+  function handlePageMouseMove(e: MouseEvent<HTMLDivElement>) {
+    const x = (e.clientX / window.innerWidth) * 100;
+    const y = (e.clientY / window.innerHeight) * 100;
+    setPointer({ x, y });
+  }
 
-      {/* Top Futuristic Navigation */}
-      <header className="sticky top-0 z-50 backdrop-blur-2xl bg-white/80 border-b border-slate-200/80 shadow-sm shadow-slate-100">
+  function handleHeroMouseMove(e: MouseEvent<HTMLDivElement>) {
+    const card = heroCardRef.current;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setHeroSheen({ x, y, active: true });
+  }
+
+  function handleHeroMouseLeave() {
+    setHeroSheen((prev) => ({ ...prev, active: false }));
+  }
+
+  const offsetX = (pointer.x - 50) * 0.7;
+  const offsetY = (pointer.y - 50) * 0.7;
+
+  return (
+    <div
+      onMouseMove={handlePageMouseMove}
+      className="min-h-screen bg-[#eef2ff] text-[#0f172a] relative overflow-hidden selection:bg-indigo-500 selection:text-white"
+    >
+      {/* Vivid Reactive Liquid-Color Backdrop */}
+      <div
+        className="pointer-events-none fixed inset-0 transition-all duration-700 z-0"
+        style={{
+          background: `
+            radial-gradient(circle at ${pointer.x}% ${pointer.y}%, rgba(125, 211, 252, 0.42), transparent 40%),
+            radial-gradient(circle at 18% 15%, rgba(165, 180, 252, 0.55), transparent 48%),
+            radial-gradient(circle at 84% 22%, rgba(216, 180, 254, 0.5), transparent 46%),
+            radial-gradient(circle at 78% 82%, rgba(251, 207, 232, 0.5), transparent 48%),
+            radial-gradient(circle at 16% 85%, rgba(147, 197, 253, 0.48), transparent 46%)
+          `,
+        }}
+      />
+
+      {/* Reactive Floating Liquid Orbs */}
+      <div
+        className="absolute top-12 left-[12%] w-[480px] h-[480px] bg-gradient-to-tr from-indigo-400/45 via-sky-300/45 to-cyan-200/40 rounded-full blur-3xl pointer-events-none transition-transform duration-700 ease-out"
+        style={{ transform: `translate(${offsetX}px, ${offsetY}px)` }}
+      />
+      <div
+        className="absolute top-[420px] -right-24 w-[540px] h-[540px] bg-gradient-to-bl from-fuchsia-300/45 via-purple-400/40 to-indigo-300/40 rounded-full blur-3xl pointer-events-none transition-transform duration-700 ease-out"
+        style={{ transform: `translate(${-offsetX * 1.1}px, ${-offsetY * 1.1}px)` }}
+      />
+      <div
+        className="absolute top-[1200px] -left-28 w-[560px] h-[560px] bg-sky-300/40 rounded-full blur-3xl pointer-events-none transition-transform duration-700 ease-out"
+        style={{ transform: `translate(${offsetX * 0.8}px, ${offsetY * 0.8}px)` }}
+      />
+      <div
+        className="absolute top-[2100px] right-10 w-[580px] h-[580px] bg-indigo-300/40 rounded-full blur-3xl pointer-events-none transition-transform duration-700 ease-out"
+        style={{ transform: `translate(${-offsetX * 0.9}px, ${-offsetY * 0.9}px)` }}
+      />
+
+      {/* Top Liquid Glass Navigation */}
+      <header className="sticky top-0 z-50 backdrop-blur-3xl backdrop-saturate-150 bg-white/50 border-b border-white/75 shadow-[0_8px_32px_rgba(79,70,229,0.08)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3 group">
             <span className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-sky-500 flex items-center justify-center text-white font-black text-lg shadow-[0_4px_16px_rgba(79,70,229,0.35)] group-hover:scale-105 transition-transform">
@@ -50,7 +105,7 @@ export default function Home() {
             {!isLoggedIn && (
               <Link
                 to="/login"
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 border border-slate-200 hover:border-slate-300 bg-white shadow-sm transition-all"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 border border-white/80 bg-white/55 hover:bg-white/80 backdrop-blur-md shadow-sm transition-all"
               >
                 Sign In
               </Link>
@@ -67,8 +122,8 @@ export default function Home() {
 
       {/* Hero Section */}
       <section className="relative pt-16 pb-24 md:pt-24 md:pb-32 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        {/* Futuristic Status Pill */}
-        <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-xs font-semibold mb-8 backdrop-blur-md shadow-sm">
+        {/* Liquid Glass Status Pill */}
+        <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/55 border border-white/85 text-indigo-700 text-xs font-semibold mb-8 backdrop-blur-xl shadow-[0_8px_24px_-6px_rgba(79,70,229,0.18),inset_0_1px_1px_rgba(255,255,255,0.9)]">
           <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
           <span>✦ Next-Generation Marketing Platform</span>
           <span className="text-slate-400">•</span>
@@ -99,7 +154,7 @@ export default function Home() {
           </Link>
           <Link
             to="/register"
-            className="w-full sm:w-auto px-8 py-4 rounded-xl text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200/90 shadow-sm transition-all"
+            className="w-full sm:w-auto px-8 py-4 rounded-2xl text-sm font-semibold text-slate-700 bg-white/55 hover:bg-white/85 backdrop-blur-xl border border-white/85 shadow-[0_8px_24px_-6px_rgba(79,70,229,0.12),inset_0_1px_1px_rgba(255,255,255,0.9)] transition-all"
           >
             Create Free Account
           </Link>
@@ -129,9 +184,23 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Interactive Futuristic Marketing Command Deck Mockup (Light Glass) */}
-        <div id="studio" className="relative max-w-5xl mx-auto rounded-3xl p-1 bg-gradient-to-b from-indigo-500/20 via-purple-500/10 to-sky-500/10 shadow-[0_20px_70px_rgba(79,70,229,0.12)]">
-          <div className="rounded-3xl bg-white/95 p-5 sm:p-8 backdrop-blur-2xl border border-slate-200/90 shadow-xl text-left">
+        {/* Interactive Liquid Glass Marketing Showcase */}
+        <div
+          id="studio"
+          ref={heroCardRef}
+          onMouseMove={handleHeroMouseMove}
+          onMouseLeave={handleHeroMouseLeave}
+          className="relative max-w-5xl mx-auto rounded-[32px] p-1 bg-gradient-to-b from-white/80 via-indigo-200/30 to-white/60 shadow-[0_28px_80px_-15px_rgba(79,70,229,0.2)]"
+        >
+          <div className="relative rounded-[28px] bg-white/50 p-5 sm:p-8 backdrop-blur-3xl backdrop-saturate-150 border border-white/85 shadow-[inset_0_1.5px_2px_rgba(255,255,255,0.95)] text-left overflow-hidden">
+            {/* Cursor-Following Liquid Caustic Sheen */}
+            <div
+              className="pointer-events-none absolute -inset-px rounded-[28px] transition-opacity duration-300"
+              style={{
+                opacity: heroSheen.active ? 1 : 0,
+                background: `radial-gradient(460px circle at ${heroSheen.x}% ${heroSheen.y}%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.15) 45%, transparent 72%)`,
+              }}
+            />
             {/* Window Topbar */}
             <div className="flex items-center justify-between pb-5 mb-6 border-b border-slate-100 flex-wrap gap-3">
               <div className="flex items-center gap-3">

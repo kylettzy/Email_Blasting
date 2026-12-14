@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, Request, Get } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Request, Get, Ip } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { LoginUserDto } from './dto/login-user.dto';
@@ -14,8 +14,18 @@ export class AuthController {
   }
 
   @Post('login')
-  async login(@Body() loginUserDto: LoginUserDto) {
-    return this.authService.login(loginUserDto);
+  async login(@Body() loginUserDto: LoginUserDto, @Ip() ip: string) {
+    return this.authService.login(loginUserDto, ip || 'unknown');
+  }
+
+  @Post('verify-otp')
+  async verifyOtp(@Body() body: { email: string; code: string }, @Ip() ip: string) {
+    return this.authService.verifyOtp(body.email, body.code, ip || 'unknown');
+  }
+
+  @Post('resend-otp')
+  async resendOtp(@Body() body: { email: string }) {
+    return this.authService.resendOtp(body.email);
   }
 
   @UseGuards(AuthGuard('jwt'))

@@ -15,12 +15,12 @@
 
   body {
     margin: 0;
-    background-color: #f8fafc;
+    background-color: #e8ecff;
     background-image: 
-      radial-gradient(circle at 50% -10%, rgba(99, 102, 241, 0.08) 0%, transparent 60%),
-      radial-gradient(circle at 90% 25%, rgba(168, 85, 247, 0.06) 0%, transparent 50%),
-      radial-gradient(circle at 10% 50%, rgba(56, 189, 248, 0.07) 0%, transparent 50%),
-      radial-gradient(circle at 50% 110%, rgba(99, 102, 241, 0.05) 0%, transparent 60%);
+      radial-gradient(circle at 12% 18%, rgba(167, 139, 250, 0.65) 0%, transparent 42%),
+      radial-gradient(circle at 88% 22%, rgba(94, 234, 212, 0.58) 0%, transparent 42%),
+      radial-gradient(circle at 82% 84%, rgba(129, 140, 248, 0.62) 0%, transparent 45%),
+      radial-gradient(circle at 22% 86%, rgba(253, 164, 175, 0.55) 0%, transparent 45%);
     background-attachment: fixed;
     color: #0f172a;
     font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -181,19 +181,21 @@ button:disabled {
   transform: translateY(0);
 }
 
-/* Refined Futuristic Light Panels */
+/* Liquid Glass Panels (Glass UI Kit style) */
 .panel {
   position: relative;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  border-top: 1px solid #ffffff;
-  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.22));
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  border-radius: 28px;
   padding: 28px;
   margin-bottom: 24px;
-  box-shadow: 0 16px 40px -12px rgba(15, 23, 42, 0.05), 0 0 25px -5px rgba(99, 102, 241, 0.03);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow:
+    0 24px 60px -15px rgba(79, 70, 229, 0.18),
+    inset 0 2px 4px rgba(255, 255, 255, 0.9),
+    inset 0 -4px 10px rgba(99, 102, 241, 0.12);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
 
 .panel h1 {

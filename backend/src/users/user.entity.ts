@@ -25,6 +25,20 @@ export class User {
   @Column({ default: false })
   isVerified: boolean;
 
+  @Column({ type: 'varchar', nullable: true })
+  lastLoginIp?: string | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  lastLoginAt?: Date | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  @Exclude()
+  otpCodeHash?: string | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  @Exclude()
+  otpExpiresAt?: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

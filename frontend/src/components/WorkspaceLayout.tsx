@@ -74,7 +74,7 @@ export default function WorkspaceLayout({
 
       {/* Side Panel */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200/80 flex flex-col transition-all duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white/50 backdrop-blur-3xl backdrop-saturate-150 border-r border-white/80 shadow-[8px_0_32px_rgba(79,70,229,0.06)] flex flex-col transition-all duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } ${collapsed ? 'lg:w-20' : 'lg:w-64'}`}
         aria-label="Marketing Workspace Navigation"
@@ -152,7 +152,7 @@ export default function WorkspaceLayout({
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 bg-white/80 backdrop-blur-md border-b border-slate-200/70 px-4 sm:px-8 py-4 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 bg-white/45 backdrop-blur-3xl backdrop-saturate-150 border-b border-white/75 shadow-[0_8px_24px_rgba(79,70,229,0.05)] px-4 sm:px-8 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 shrink-0 lg:hidden">
             <button
               type="button"
