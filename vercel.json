@@ -3,7 +3,6 @@
   "services": {
     "backend": {
       "root": "backend",
-      "framework": "nestjs",
       "installCommand": "npm ci",
       "buildCommand": "npm run build",
       "rewrites": [
